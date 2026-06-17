@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WM 2026 — Match Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #12151c;
+    --card:      #1a1e28;
+    --border:    #2a2f3e;
+    --gold:      #f0c040;
+    --gold-dim:  #a08020;
+    --green:     #22c55e;
+    --red:       #ef4444;
+    --blue:      #3b82f6;
+    --text:      #e8eaf0;
+    --muted:     #6b7280;
+    --accent:    #f0c040;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── Header ─── */
+  header {
+    background: linear-gradient(135deg, #0a0c10 0%, #1a1428 50%, #0a0c10 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 24px 22px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 80% at 50% 0%, rgba(240,192,64,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  header .tournament-label {
+    font-family: 'Inter', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--gold-dim);
+    margin-bottom: 8px;
+  }
+  header h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(40px, 8vw, 72px);
+    letter-spacing: 3px;
+    color: var(--gold);
+    line-height: 1;
+    text-shadow: 0 0 40px rgba(240,192,64,0.3);
+  }
+  header .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 1px;
+  }
+  .trophy {
+    font-size: 32px;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  /* ─── Main layout ─── */
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 32px 16px 60px;
+  }
+
+  /* ─── Arena ─── */
+  .arena {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .team-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 16px;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+  .team-panel:hover { border-color: var(--gold-dim); }
+
+  .team-panel label {
+    display: block;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .flag-display {
+    font-size: 52px;
+    line-height: 1;
+    margin-bottom: 10px;
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .team-panel select {
+    width: 100%;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236b7280' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+  }
+  .team-panel select:focus { border-color: var(--gold); }
+  .team-panel select option { background: #1a1e28; }
+
+  .team-rank {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .team-rank span {
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  .vs-divider {
+    text-align: center;
+  }
+  .vs-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  /* ─── Simulate Button ─── */
+  .simulate-btn {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+    margin: 0 auto 28px;
+    padding: 16px 32px;
+    background: linear-gradient(135deg, #c09020, var(--gold), #e8b030);
+    color: #0a0c10;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 20px rgba(240,192,64,0.3);
+  }
+  .simulate-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(240,192,64,0.45);
+  }
+  .simulate-btn:active { transform: translateY(0); }
+
+  /* ─── Result Card ─── */
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 24px;
+    margin-bottom: 24px;
+    display: none;
+    animation: fadeUp 0.4s ease;
+  }
+  .result-card.visible { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  /* Probability bars */
+  .prob-row {
+    display: grid;
+    grid-template-columns: 1fr 60px 1fr;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .prob-label {
+    font-size: 13px;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .prob-label.right { text-align: left; }
+  .prob-bar-wrap {
+    display: flex;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .prob-bar-wrap.left { justify-content: flex-end; }
+  .prob-bar-inner {
+    border-radius: 4px;
+    height: 100%;
+    transition: width 0.6s cubic-bezier(.4,0,.2,1);
+  }
+  .bar-team1 { background: var(--blue); }
+  .bar-draw  { background: var(--gold); }
+  .bar-team2 { background: var(--red); }
+
+  .prob-pct {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 18px;
+    text-align: center;
+  }
+
+  /* ─── Outcome grid ─── */
+  .outcomes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .outcome-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+  .outcome-box .icon { font-size: 24px; margin-bottom: 6px; }
+  .outcome-box .label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .outcome-box .value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    line-height: 1;
+  }
+  .outcome-box .sublabel {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .outcome-win  { color: var(--green); }
+  .outcome-draw { color: var(--gold); }
+  .outcome-loss { color: var(--red); }
+
+  /* ─── Score matrix ─── */
+  .score-section {
+    margin-top: 24px;
+  }
+  .section-title {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+  .score-cell {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .score-cell .sc { font-weight: 700; color: var(--text); }
+  .score-cell .sp {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .score-cell.hot-1 { border-color: rgba(240,192,64,0.4); background: rgba(240,192,64,0.06); }
+  .score-cell.hot-2 { border-color: rgba(240,192,64,0.7); background: rgba(240,192,64,0.12); }
+  .score-cell.hot-3 { border-color: var(--gold); background: rgba(240,192,64,0.2); }
+
+  /* ─── Expected goals ─── */
+  .xg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+    margin-top: 12px;
+  }
+  .xg-team {
+    text-align: center;
+  }
+  .xg-team .name {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .xg-team .val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .xg-divider {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    color: var(--border);
+    letter-spacing: 2px;
+  }
+
+  /* ─── Stats grid ─── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .stat-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .stat-item .si { font-size: 20px; }
+  .stat-item .sd { flex: 1; }
+  .stat-item .sl { font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; }
+  .stat-item .sv { font-size: 14px; font-weight: 600; margin-top: 1px; }
+
+  /* ─── History ─── */
+  .history-section {
+    margin-top: 32px;
+  }
+  .history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .history-header h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--gold);
+  }
+  .clear-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 5px 12px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .clear-btn:hover { color: var(--red); border-color: var(--red); }
+
+  .history-list { display: flex; flex-direction: column; gap: 8px; }
+  .history-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .hi-team { font-weight: 600; }
+  .hi-team.right { text-align: right; }
+  .hi-score {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    text-align: center;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  .hi-result {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+  .hi-result.win  { background: rgba(34,197,94,0.15); color: var(--green); }
+  .hi-result.draw { background: rgba(240,192,64,0.15); color: var(--gold); }
+  .hi-result.loss { background: rgba(239,68,68,0.15); color: var(--red); }
+
+  .empty-history {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 24px;
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+  }
+
+  /* ─── Footer ─── */
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    padding: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 600px) {
+    .arena { grid-template-columns: 1fr; }
+    .vs-divider { order: 0; }
+    .outcomes { grid-template-columns: repeat(3,1fr); }
+    .score-grid { grid-template-columns: repeat(4,1fr); }
+    .stats-grid { grid-template-columns: 1fr; }
+    .history-item { grid-template-columns: 1fr auto 1fr; }
+    .hi-result { display: none; }
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  .tab-btn.active {
+    background: var(--card);
+    color: var(--gold);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Shake animation for simulate */
+  @keyframes pulse-gold {
+    0%   { box-shadow: 0 4px 20px rgba(240,192,64,0.3); }
+    50%  { box-shadow: 0 4px 40px rgba(240,192,64,0.7); }
+    100% { box-shadow: 0 4px 20px rgba(240,192,64,0.3); }
+  }
+  .simulating { animation: pulse-gold 0.6s ease; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="trophy">🏆</span>
+  <div class="tournament-label">FIFA World Cup 2026 · Canada / Mexico / USA</div>
+  <h1>Match Simulator</h1>
+  <div class="subtitle">Alle 48 Nationen · Wahrscheinlichkeitsberechnung auf Basis der FIFA-Rangliste</div>
+</header>
+
+<main>
+
+  <!-- Arena: Team auswahl -->
+  <div class="arena">
+    <div class="team-panel" id="panel1">
+      <label>Heim</label>
+      <div class="flag-display" id="flag1">🏳️</div>
+      <select id="team1" onchange="onTeamChange()">
+        <option value="">— Nation wählen —</option>
+      </select>
+      <div class="team-rank" id="rank1">FIFA-Rang: —</div>
+    </div>
+
+    <div class="vs-divider">
+      <div class="vs-text">VS</div>
+    </div>
+
+    <div class="team-panel" id="panel2">
+      <label>Gast</label>
+      <div class="flag-display" id="flag2">🏳️</div>
+      <select id="team2" onchange="onTeamChange()">
+        <option value="">— Nation wählen —</option>
+      </select>
+      <div class="team-rank" id="rank2">FIFA-Rang: —</div>
+    </div>
+  </div>
+
+  <button class="simulate-btn" onclick="simulate()" id="simBtn">⚽ Spiel simulieren</button>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-title">Simulationsergebnis</div>
+
+    <!-- Win / Draw / Loss bars -->
+    <div id="probBars"></div>
+
+    <!-- Outcomes -->
+    <div class="outcomes" id="outcomesGrid"></div>
+
+    <!-- Tabs: Scores / Stats -->
+    <div class="tabs" style="margin-top:24px;">
+      <button class="tab-btn active" onclick="switchTab('scores',this)">Wahrscheinlichste Ergebnisse</button>
+      <button class="tab-btn" onclick="switchTab('stats',this)">Spielstatistiken</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-scores">
+      <div class="section-title">Ergebnis-Matrix (Top 18 Szenarien)</div>
+      <div class="score-grid" id="scoreMatrix"></div>
+    </div>
+
+    <div class="tab-panel" id="tab-stats">
+      <div class="section-title">Erwartete Tore</div>
+      <div class="xg-row" id="xgRow"></div>
+      <div class="section-title" style="margin-top:16px;">Weitere Statistiken</div>
+      <div class="stats-grid" id="statsGrid"></div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-section">
+    <div class="history-header">
+      <h2>⚽ Simulationsprotokoll</h2>
+      <button class="clear-btn" onclick="clearHistory()">Löschen</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="empty-history">Noch keine Spiele simuliert.</div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  WM 2026 Simulator · Wahrscheinlichkeiten basieren auf dem offiziellen FIFA-Ranking (Stand: 11. Juni 2026) · Simulation mit Poisson-Modell
+</footer>
+
+<script>
+// ─── Alle 48 WM 2026 Nationen ───
+const TEAMS = [
+  // CONMEBOL
+  { name: "Argentinien",         flag: "🇦🇷", rank: 1,  conf: "CONMEBOL" },
+  { name: "Spanien",             flag: "🇪🇸", rank: 2,  conf: "UEFA" },
+  { name: "Frankreich",          flag: "🇫🇷", rank: 3,  conf: "UEFA" },
+  { name: "England",             flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", rank: 4,  conf: "UEFA" },
+  { name: "Portugal",            flag: "🇵🇹", rank: 5,  conf: "UEFA" },
+  { name: "Brasilien",           flag: "🇧🇷", rank: 6,  conf: "CONMEBOL" },
+  { name: "Marokko",             flag: "🇲🇦", rank: 7,  conf: "CAF" },
+  { name: "Niederlande",         flag: "🇳🇱", rank: 8,  conf: "UEFA" },
+  { name: "Belgien",             flag: "🇧🇪", rank: 9,  conf: "UEFA" },
+  { name: "Deutschland",         flag: "🇩🇪", rank: 10, conf: "UEFA" },
+  { name: "Kroatien",            flag: "🇭🇷", rank: 11, conf: "UEFA" },
+  { name: "Kolumbien",           flag: "🇨🇴", rank: 13, conf: "CONMEBOL" },
+  { name: "Mexiko",              flag: "🇲🇽", rank: 14, conf: "CONCACAF" },
+  { name: "Senegal",             flag: "🇸🇳", rank: 15, conf: "CAF" },
+  { name: "Uruguay",             flag: "🇺🇾", rank: 16, conf: "CONMEBOL" },
+  { name: "USA",                 flag: "🇺🇸", rank: 17, conf: "CONCACAF" },
+  { name: "Japan",               flag: "🇯🇵", rank: 18, conf: "AFC" },
+  { name: "Schweiz",             flag: "🇨🇭", rank: 19, conf: "UEFA" },
+  { name: "Iran",                flag: "🇮🇷", rank: 20, conf: "AFC" },
+  { name: "Türkei",              flag: "🇹🇷", rank: 22, conf: "UEFA" },
+  { name: "Ecuador",             flag: "🇪🇨", rank: 23, conf: "CONMEBOL" },
+  { name: "Österreich",          flag: "🇦🇹", rank: 24, conf: "UEFA" },
+  { name: "Südkorea",            flag: "🇰🇷", rank: 25, conf: "AFC" },
+  { name: "Australien",          flag: "🇦🇺", rank: 27, conf: "AFC" },
+  { name: "Algerien",            flag: "🇩🇿", rank: 28, conf: "CAF" },
+  { name: "Ägypten",             flag: "🇪🇬", rank: 29, conf: "CAF" },
+  { name: "Kanada",              flag: "🇨🇦", rank: 30, conf: "CONCACAF" },
+  { name: "Norwegen",            flag: "🇳🇴", rank: 31, conf: "UEFA" },
+  { name: "Elfenbeinküste",      flag: "🇨🇮", rank: 33, conf: "CAF" },
+  { name: "Schweden",            flag: "🇸🇪", rank: 38, conf: "UEFA" },
+  { name: "Paraguay",            flag: "🇵🇾", rank: 41, conf: "CONMEBOL" },
+  { name: "Schottland",          flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", rank: 42, conf: "UEFA" },
+  { name: "DR Kongo",            flag: "🇨🇩", rank: 46, conf: "CAF" },
+  { name: "Tunesien",            flag: "🇹🇳", rank: 45, conf: "CAF" },
+  { name: "Usbekistan",          flag: "🇺🇿", rank: 50, conf: "AFC" },
+  { name: "Irak",                flag: "🇮🇶", rank: 57, conf: "AFC" },
+  { name: "Qatar",               flag: "🇶🇦", rank: 56, conf: "AFC" },
+  { name: "Tschechien",          flag: "🇨🇿", rank: 36, conf: "UEFA" },
+  { name: "Bosnien-Herzegowina", flag: "🇧🇦", rank: 64, conf: "UEFA" },
+  { name: "Saudi-Arabien",       flag: "🇸🇦", rank: 61, conf: "AFC" },
+  { name: "Südafrika",           flag: "🇿🇦", rank: 60, conf: "CAF" },
+  { name: "Ghana",               flag: "🇬🇭", rank: 73, conf: "CAF" },
+  { name: "Kap Verde",           flag: "🇨🇻", rank: 67, conf: "CAF" },
+  { name: "Jordanien",           flag: "🇯🇴", rank: 63, conf: "AFC" },
+  { name: "Neuseeland",          flag: "🇳🇿", rank: 85, conf: "OFC" },
+  { name: "Haiti",               flag: "🇭🇹", rank: 88, conf: "CONCACAF" },
+  { name: "Curaçao",             flag: "🇨🇼", rank: 93, conf: "CONCACAF" },
+  { name: "Honduras",            flag: "🇭🇳", rank: 78, conf: "CONCACAF" },
+];
+
+// Sort alphabetically for select
+const sortedTeams = [...TEAMS].sort((a,b) => a.name.localeCompare(b.name, 'de'));
+
+let history = [];
+
+// ─── Populate selects ───
+function populateSelects() {
+  const s1 = document.getElementById('team1');
+  const s2 = document.getElementById('team2');
+  sortedTeams.forEach(t => {
+    [s1, s2].forEach(sel => {
+      const opt = document.createElement('option');
+      opt.value = t.name;
+      opt.textContent = `${t.flag} ${t.name}`;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+function getTeam(name) {
+  return TEAMS.find(t => t.name === name);
+}
+
+function onTeamChange() {
+  const t1 = getTeam(document.getElementById('team1').value);
+  const t2 = getTeam(document.getElementById('team2').value);
+
+  document.getElementById('flag1').textContent = t1 ? t1.flag : '🏳️';
+  document.getElementById('flag2').textContent = t2 ? t2.flag : '🏳️';
+
+  document.getElementById('rank1').innerHTML = t1
+    ? `FIFA-Rang: <span>#${t1.rank}</span> · ${t1.conf}` : 'FIFA-Rang: —';
+  document.getElementById('rank2').innerHTML = t2
+    ? `FIFA-Rang: <span>#${t2.rank}</span> · ${t2.conf}` : 'FIFA-Rang: —';
+}
+
+// ─── Poisson distribution ───
+function poisson(lambda, k) {
+  let e = Math.exp(-lambda), p = e, val = 1;
+  for (let i = 1; i <= k; i++) { val *= lambda / i; p = e * val; }
+  return p;
+}
+
+// ─── Expected goals based on FIFA rank ───
+function calcXG(teamA, teamB) {
+  // Base lambda: higher ranked team gets more expected goals
+  const baseLambda = 1.35; // World Cup average
+  const rankDiff = teamB.rank - teamA.rank; // positive = A is better
+  const factor = 1 + rankDiff * 0.012;
+  const lambdaA = Math.max(0.4, Math.min(3.2, baseLambda * Math.sqrt(Math.max(factor, 0.1))));
+  const lambdaB = Math.max(0.4, Math.min(3.2, baseLambda / Math.sqrt(Math.max(factor, 0.1))));
+  return { lambdaA, lambdaB };
+}
+
+// ─── Score probability matrix ───
+function scoreMatrix(lA, lB, maxGoals=5) {
+  const matrix = {};
+  for (let a=0; a<=maxGoals; a++) {
+    for (let b=0; b<=maxGoals; b++) {
+      matrix[`${a}-${b}`] = poisson(lA, a) * poisson(lB, b);
+    }
+  }
+  return matrix;
+}
+
+// ─── Summarise outcome probs ───
+function outcomeProbs(matrix) {
+  let win=0, draw=0, loss=0;
+  Object.entries(matrix).forEach(([key, prob]) => {
+    const [a,b] = key.split('-').map(Number);
+    if (a > b) win += prob;
+    else if (a === b) draw += prob;
+    else loss += prob;
+  });
+  const tot = win+draw+loss;
+  return { win: win/tot, draw: draw/tot, loss: loss/tot };
+}
+
+// ─── Main simulate ───
+function simulate() {
+  const t1val = document.getElementById('team1').value;
+  const t2val = document.getElementById('team2').value;
+  if (!t1val || !t2val) { alert('Bitte zwei Nationen auswählen!'); return; }
+  if (t1val === t2val) { alert('Bitte zwei verschiedene Nationen wählen!'); return; }
+
+  const t1 = getTeam(t1val);
+  const t2 = getTeam(t2val);
+
+  const btn = document.getElementById('simBtn');
+  btn.classList.add('simulating');
+  setTimeout(() => btn.classList.remove('simulating'), 600);
+
+  const { lambdaA, lambdaB } = calcXG(t1, t2);
+  const matrix = scoreMatrix(lambdaA, lambdaB, 5);
+  const probs = outcomeProbs(matrix);
+
+  // Render result card
+  renderProbBars(t1, t2, probs);
+  renderOutcomes(t1, t2, probs);
+  renderScoreMatrix(matrix);
+  renderStats(t1, t2, lambdaA, lambdaB, matrix, probs);
+
+  const card = document.getElementById('resultCard');
+  card.classList.remove('visible');
+  void card.offsetWidth;
+  card.classList.add('visible');
+
+  // Add to history
+  const topScore = Object.entries(matrix).sort((a,b)=>b[1]-a[1])[0][0];
+  history.unshift({ t1, t2, topScore, probs, lA: lambdaA, lB: lambdaB });
+  renderHistory();
+
+  // Switch to scores tab
+  switchTab('scores', document.querySelector('.tab-btn'));
+}
+
+function renderProbBars(t1, t2, probs) {
+  const w = (probs.win*100).toFixed(0);
+  const d = (probs.draw*100).toFixed(0);
+  const l = (probs.loss*100).toFixed(0);
+
+  document.getElementById('probBars').innerHTML = `
+    <div class="prob-row">
+      <div class="prob-label">${t1.flag} ${t1.name}</div>
+      <div class="prob-pct" style="color:var(--blue)">${w}%</div>
+      <div style="display:flex;align-items:center;gap:4px;flex:1">
+        <div class="prob-bar-wrap" style="flex:1">
+          <div class="prob-bar-inner bar-team1" style="width:${w}%;min-width:4px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="prob-row">
+      <div class="prob-label">Unentschieden</div>
+      <div class="prob-pct" style="color:var(--gold)">${d}%</div>
+      <div style="display:flex;align-items:center;gap:4px;flex:1">
+        <div class="prob-bar-wrap" style="flex:1">
+          <div class="prob-bar-inner bar-draw" style="width:${d}%;min-width:4px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="prob-row">
+      <div class="prob-label">${t2.flag} ${t2.name}</div>
+      <div class="prob-pct" style="color:var(--red)">${l}%</div>
+      <div style="display:flex;align-items:center;gap:4px;flex:1">
+        <div class="prob-bar-wrap" style="flex:1">
+          <div class="prob-bar-inner bar-team2" style="width:${l}%;min-width:4px"></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderOutcomes(t1, t2, probs) {
+  const w = (probs.win*100).toFixed(1);
+  const d = (probs.draw*100).toFixed(1);
+  const l = (probs.loss*100).toFixed(1);
+  document.getElementById('outcomesGrid').innerHTML = `
+    <div class="outcome-box">
+      <div class="icon">${t1.flag}</div>
+      <div class="label">Sieg</div>
+      <div class="value outcome-win">${w}%</div>
+      <div class="sublabel">${t1.name}</div>
+    </div>
+    <div class="outcome-box">
+      <div class="icon">🤝</div>
+      <div class="label">Unentschieden</div>
+      <div class="value outcome-draw">${d}%</div>
+      <div class="sublabel">nach 90 min</div>
+    </div>
+    <div class="outcome-box">
+      <div class="icon">${t2.flag}</div>
+      <div class="label">Sieg</div>
+      <div class="value outcome-loss">${l}%</div>
+      <div class="sublabel">${t2.name}</div>
+    </div>
+  `;
+}
+
+function renderScoreMatrix(matrix) {
+  const sorted = Object.entries(matrix).sort((a,b) => b[1]-a[1]).slice(0, 18);
+  const max = sorted[0][1];
+  const container = document.getElementById('scoreMatrix');
+  container.innerHTML = sorted.map(([score, prob]) => {
+    const pct = (prob*100).toFixed(1);
+    const heat = prob/max;
+    const cls = heat > 0.7 ? 'hot-3' : heat > 0.4 ? 'hot-2' : heat > 0.2 ? 'hot-1' : '';
+    return `<div class="score-cell ${cls}">
+      <div class="sc">${score}</div>
+      <div class="sp">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+function renderStats(t1, t2, lA, lB, matrix, probs) {
+  // XG
+  document.getElementById('xgRow').innerHTML = `
+    <div class="xg-team">
+      <div class="name">${t1.flag} ${t1.name}</div>
+      <div class="val">${lA.toFixed(2)}</div>
+      <div style="font-size:10px;color:var(--muted)">Erwartete Tore</div>
+    </div>
+    <div class="xg-divider">:</div>
+    <div class="xg-team">
+      <div class="name">${t2.flag} ${t2.name}</div>
+      <div class="val">${lB.toFixed(2)}</div>
+      <div style="font-size:10px;color:var(--muted)">Erwartete Tore</div>
+    </div>
+  `;
+
+  // Extra stats
+  const btts = Object.entries(matrix)
+    .filter(([k]) => { const [a,b]=k.split('-').map(Number); return a>0&&b>0; })
+    .reduce((s,[,v]) => s+v, 0);
+  const over25 = Object.entries(matrix)
+    .filter(([k]) => { const [a,b]=k.split('-').map(Number); return a+b>2.5; })
+    .reduce((s,[,v]) => s+v, 0);
+  const rankDiff = Math.abs(t1.rank - t2.rank);
+  const closeGame = rankDiff <= 10;
+
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-item">
+      <div class="si">⚽</div>
+      <div class="sd">
+        <div class="sl">Beide Mannschaften treffen</div>
+        <div class="sv">${(btts*100).toFixed(1)}%</div>
+      </div>
+    </div>
+    <div class="stat-item">
+      <div class="si">🎯</div>
+      <div class="sd">
+        <div class="sl">Über 2,5 Tore</div>
+        <div class="sv">${(over25*100).toFixed(1)}%</div>
+      </div>
+    </div>
+    <div class="stat-item">
+      <div class="si">📊</div>
+      <div class="sd">
+        <div class="sl">Rangunterschiedd</div>
+        <div class="sv">${rankDiff} Plätze · ${closeGame ? 'Ausgeglichen' : 'Favorit klar'}</div>
+      </div>
+    </div>
+    <div class="stat-item">
+      <div class="si">🔮</div>
+      <div class="sd">
+        <div class="sl">Favorit</div>
+        <div class="sv">${probs.win > probs.loss
+          ? `${t1.flag} ${t1.name} (${(probs.win*100).toFixed(0)}%)`
+          : probs.loss > probs.win
+          ? `${t2.flag} ${t2.name} (${(probs.loss*100).toFixed(0)}%)`
+          : 'Ausgeglichen'}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (history.length === 0) {
+    list.innerHTML = '<div class="empty-history">Noch keine Spiele simuliert.</div>';
+    return;
+  }
+  list.innerHTML = history.slice(0, 12).map(h => {
+    const res = h.probs.win > h.probs.loss ? 'win' : h.probs.loss > h.probs.win ? 'loss' : 'draw';
+    const label = res === 'win' ? `${h.t1.flag} Favorit` : res === 'loss' ? `${h.t2.flag} Favorit` : 'Ausgeglichen';
+    const cls = res;
+    return `<div class="history-item">
+      <div class="hi-team">${h.t1.flag} ${h.t1.name}</div>
+      <div class="hi-score">${h.topScore}</div>
+      <div class="hi-team right">${h.t2.name} ${h.t2.flag}</div>
+      <div class="hi-result ${cls}">${label}</div>
+    </div>`;
+  }).join('');
+}
+
+function clearHistory() {
+  history = [];
+  renderHistory();
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  // Fix: make sure clicked btn is correct
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    if (b.textContent.toLowerCase().includes(id === 'scores' ? 'ergebnis' : 'statistik')) {
+      b.classList.add('active');
+    }
+  });
+}
+
+// ─── Init ───
+populateSelects();
+</script>
+</body>
+</html>
